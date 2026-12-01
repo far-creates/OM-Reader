@@ -1,44 +1,27 @@
 """Native desktop shell for OM PDF Reader (Windows)."""
 from __future__ import annotations
-
 import ctypes
 import hashlib
-import importlib
 import os
 import socket
-import subprocess
 import sys
 import threading
 import time
 import urllib.request
 import uuid
-import webbrowser
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 HOST, PORT = "127.0.0.1", 8765
 TITLE = "OM PDF Reader"
-
-# Installed builds run from a PyInstaller bundle: the code sits in a read-only _internal folder,
-# so the icon comes from the bundle and mutable state goes to the user's local app data.
-FROZEN = bool(getattr(sys, "frozen", False))
-BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", HERE))
-
-
-def _state_dir() -> Path:
-    base = os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_DATA_HOME") or str(Path.home())
-    return Path(base) / "OM PDF Reader"
-
-
-ICON = (BUNDLE_DIR / "Code" / "om-reader.ico") if FROZEN else HERE / "om-reader.ico"
+ICON = HERE / "om-reader.ico"
 # Persistent WebView2 profile: keeps localStorage (annotation colors, theme, sidebar width,
 # last page, chat model...) between runs. Kept out of Data/ so moving/backing up Data never
 # touches files that WebView2 holds open.
-PROFILE_DIR = (_state_dir() / "webview-profile") if FROZEN else HERE / "webview-profile"
-LOG_FILE = (_state_dir() / "desktop.log") if FROZEN else HERE / "desktop.log"
+PROFILE_DIR = HERE / "webview-profile"
+LOG_FILE = HERE / "desktop.log"
 _ICON_HANDLES = []
-_ACTIVITY = {"last": time.time()}
 
 
 def show_error(message: str) -> None:
@@ -48,17 +31,9 @@ def show_error(message: str) -> None:
         print(message, file=sys.stderr)
 
 
-def show_info(message: str) -> None:
-    try:
-        ctypes.windll.user32.MessageBoxW(None, message, TITLE, 0x40)
-    except Exception:
-        print(message, file=sys.stderr)
-
-
 def log(message: str) -> None:
     """Tiny diagnostic log (pythonw has no console). Truncated when it grows large."""
     try:
-        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
         if LOG_FILE.is_file() and LOG_FILE.stat().st_size > 200_000:
             LOG_FILE.unlink()
         with LOG_FILE.open("a", encoding="utf-8") as fh:
@@ -113,8 +88,6 @@ def set_windows_app_identity() -> None:
 
 def relaunch_command() -> str:
     """Command Windows runs when the pinned taskbar button is clicked (no console, no editor)."""
-    if FROZEN:
-        return f'"{Path(sys.executable).resolve()}"'
     exe = Path(sys.executable)
     pythonw = exe.with_name("pythonw.exe")
     if pythonw.is_file():
@@ -304,82 +277,9 @@ def start_server():
     """Start the Flask service on a server object we can shut down cleanly (frees the port at once)."""
     from app import create_app
     from werkzeug.serving import make_server
-    app = create_app()
-    _ACTIVITY["last"] = time.time()
-
-    @app.before_request
-    def note_activity():
-        _ACTIVITY["last"] = time.time()
-
-    server = make_server(HOST, PORT, app, threaded=True)
+    server = make_server(HOST, PORT, create_app(), threaded=True)
     threading.Thread(target=server.serve_forever, name="OMReader-Flask", daemon=True).start()
     return server
-
-
-def load_webview():
-    """Import pywebview, repairing a broken install once.
-
-    Returns (module, error). The window backend needs pythonnet on Windows; a venv built before
-    it was listed in requirements.txt, or one whose pythonnet has no wheel for that Python, leaves
-    `import webview` raising ImportError even though the app itself is fine.
-    """
-    try:
-        return importlib.import_module("webview"), ""
-    except Exception as exc:
-        first_error = f"{type(exc).__name__}: {exc}".strip()
-        log(f"webview import failed: {first_error}")
-    if FROZEN:
-        return None, first_error
-    if repair_webview():
-        try:
-            importlib.invalidate_caches()
-            module = importlib.import_module("webview")
-            log("webview import repaired")
-            return module, ""
-        except Exception as exc:
-            log(f"webview still failing after repair: {type(exc).__name__}: {exc}")
-            return None, f"{type(exc).__name__}: {exc}"
-    return None, first_error
-
-
-def repair_webview() -> bool:
-    """Install the window backend into the interpreter that is running this launcher."""
-    packages = ["pywebview>=5.4"]
-    if os.name == "nt":
-        packages.append("pythonnet>=3.0.3")
-    command = [sys.executable, "-m", "pip", "install", "--upgrade", "--disable-pip-version-check", *packages]
-    flags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW: pythonw has no console
-    try:
-        done = subprocess.run(command, capture_output=True, text=True, timeout=900, creationflags=flags)
-    except Exception as exc:
-        log(f"pip repair failed to run: {exc!r}")
-        return False
-    log(f"pip repair exit {done.returncode}: {(done.stderr or done.stdout or '').strip()[-800:]}")
-    return done.returncode == 0
-
-
-def serve_in_browser(webview_error: str) -> int:
-    """Degraded mode: the native window is unavailable, so serve the same app in the default
-    browser instead of leaving the user with a dialog and no reader."""
-    url = f"http://{HOST}:{PORT}"
-    log("serving in default browser (no desktop window)")
-    try:
-        webbrowser.open(url)
-    except Exception as exc:
-        show_error(f"OM PDF Reader is running at {url}.\n\nOpen that address in a browser.\n\n({exc})")
-    else:
-        detail = f"\n\nDetails: {webview_error}" if webview_error else ""
-        show_info("The desktop window could not start, so OM PDF Reader opened in your browser."
-                  f"{detail}\n\nEverything works the same there. Reinstalling the app from the "
-                  "official installer restores the desktop window.")
-    # Keep the service alive while it is in use; exit after a long idle stretch so no orphan
-    # process is left behind on the user's machine.
-    idle_limit, started = 30 * 60, time.time()
-    while True:
-        time.sleep(5)
-        if time.time() - started > 60 and time.time() - _ACTIVITY["last"] > idle_limit:
-            log("browser mode idle timeout - closing")
-            return 0
 
 
 def stop_server(server) -> None:
@@ -433,13 +333,12 @@ def main() -> int:
             return 1
         log("local service ready")
 
-    webview, webview_error = load_webview()
-    if webview is None:
-        log(f"desktop window unavailable ({webview_error}) - using browser mode")
-        try:
-            return serve_in_browser(webview_error)
-        finally:
-            stop_server(server)
+    try:
+        import webview
+    except ImportError:
+        stop_server(server)
+        show_error("The desktop window component is not installed.\n\nRun Start Reader.bat to install the required components, then try again.")
+        return 1
 
     window = webview.create_window(TITLE, f"http://{HOST}:{PORT}", width=1440, height=920, min_size=(900, 600), text_select=True)
     def on_shown(*_args):
@@ -472,9 +371,9 @@ def main() -> int:
         # private_mode=False + storage_path: browser storage survives closing the app.
         webview.start(debug=False, private_mode=False, storage_path=str(PROFILE_DIR))
     except Exception as exc:
-        # Usually the Microsoft Edge WebView2 Runtime is missing on this machine.
         log(f"window failed: {exc!r}")
-        return serve_in_browser(f"{type(exc).__name__}: {exc}")
+        show_error(f"OM PDF Reader's desktop window could not open.\n\n{exc}\n\nInstall or repair Microsoft Edge WebView2 Runtime.")
+        return 1
     finally:
         # Release the port immediately so the next launch never sees a half-dead server.
         stop_server(server)

@@ -17,11 +17,12 @@ import webbrowser
 from pathlib import Path
 
 from flask import Flask, Response, jsonify, request
+
 from pdf_service import InvalidPDF, PDFError, PDFService
 from plugins import load_plugins
-from storage import APP_ROOT, CODE_DIR, DEFAULT_DATA_DIR, get_data_dir, migrate_legacy_data, set_data_dir
+from storage import APP_ROOT, DEFAULT_DATA_DIR, get_data_dir, set_data_dir, migrate_legacy_data
 
-BASE = CODE_DIR
+BASE = Path(__file__).resolve().parent
 migrate_legacy_data()
 
 
@@ -155,8 +156,8 @@ def create_app(initial_file: str | None = None) -> Flask:
             selected = filedialog.askdirectory(title="Choose backup destination")
             root.destroy()
             if not selected: return jsonify(cancelled=True)
-            import shutil
             from datetime import datetime
+            import shutil
             dest = Path(selected).resolve() / ("PDFReader-Data-Backup-" + datetime.now().strftime("%Y%m%d-%H%M%S"))
             shutil.copytree(get_data_dir(), dest)
             return jsonify(ok=True, backup_dir=str(dest))

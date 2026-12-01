@@ -1,7 +1,3 @@
 flask>=3.0
 pymupdf>=1.24
 pywebview>=5.4
-# pywebview's Windows window backend (WinForms) needs pythonnet; without it `import webview`
-# raises ImportError even though pywebview itself installed fine.
-pythonnet>=3.0.3; sys_platform == "win32"
-clr-loader>=0.2.6; sys_platform == "win32"
