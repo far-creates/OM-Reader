@@ -5,13 +5,12 @@ Browser half: static/hub (built from Code/web with `npm run build`).
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 from flask import Response, jsonify, request, send_from_directory
+from storage import CODE_DIR
 
 from . import service
 
-BASE = Path(__file__).resolve().parent.parent
+BASE = CODE_DIR
 HUB_DIST = BASE / "static" / "hub"
 
 

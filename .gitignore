@@ -24,3 +24,11 @@ Thumbs.db
 Desktop.ini
 .vscode/
 .idea/
+
+# Node dependencies (React workspace)
+node_modules/
+
+# Packaging output (PyInstaller bundle, installer, downloaded bootstrapper)
+/build/
+/dist/
+packaging/cache/

@@ -1,10 +1,18 @@
 """Centralized, portable user-data location management."""
 from __future__ import annotations
-import json, os, shutil
+
+import json
+import os
+import shutil
+import sys
 from pathlib import Path
 
-APP_ROOT = Path(__file__).resolve().parent.parent
-CONFIG_PATH = Path(__file__).resolve().parent / "data-location.json"
+# Installed builds are a PyInstaller bundle: code is read-only under _internal, so app files are
+# read from the bundle while the user's Data folder lives beside the installed executable.
+FROZEN = bool(getattr(sys, "frozen", False))
+CODE_DIR = (Path(sys._MEIPASS) / "Code") if FROZEN else Path(__file__).resolve().parent
+APP_ROOT = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent.parent
+CONFIG_PATH = (APP_ROOT if FROZEN else CODE_DIR) / "data-location.json"
 DEFAULT_DATA_DIR = APP_ROOT / "Data"
 
 
