@@ -17,26 +17,28 @@ OM PDF Reader is a portable Windows desktop app for people who want to read PDFs
 
 ## Quick start
 
-### Requirements
+### Install (recommended)
 
-- Windows 10 or 11
-- Python 3.10 or newer on `PATH`
-- Microsoft Edge WebView2 Runtime
-- Internet access on first launch to install Python packages; optional internet access for Gemini
+1. Download **OM-PDF-Reader-<version>-setup.exe** from the [latest release](https://github.com/far-creates/OM-Reader/releases/latest).
+2. Run it and choose the folder you want the app in. No administrator rights are needed.
+3. The installer puts the app there with your shortcuts and starts it. The setup file is small: it downloads the app's own files from the matching GitHub release while it installs. Python is not required, and the Microsoft Edge WebView2 runtime is installed automatically if the machine lacks it.
+4. Open a PDF by browsing, dragging it into the reader, or using the app's open control.
 
-### Install and run
+Your PDFs index, annotations and research database live in a `Data` folder beside the installed app, so they survive updates and uninstalling.
 
-1. Download and extract this repository, or clone it:
+### Run from source
+
+Requirements: Windows 10 or 11, Python 3.10 - 3.13 on `PATH`, and internet access on first launch. The Microsoft Edge WebView2 runtime is normally already present on Windows 10/11.
+
+1. Clone the repository:
 
    ```powershell
-   git clone https://github.com/OWNER/om-pdf-reader.git
-   cd om-pdf-reader
+   git clone https://github.com/far-creates/OM-Reader.git
+   cd OM-Reader
    ```
 
 2. Double-click **Start Reader.bat**. On first launch it creates `Code\.venv` and installs the packages in `Code\requirements.txt`.
-3. Open a PDF by browsing, dragging it into the reader, or using the app's open control.
-
-Replace `OWNER` with the GitHub account or organization hosting the repository.
+3. If the desktop window cannot start, the launcher opens the reader in your default browser and writes the reason to `Code\desktop.log`; the installed version above does not have this limitation.
 
 ## Focused reading tools
 
