@@ -349,6 +349,8 @@ def create_app(initial_file: str | None = None) -> Flask:
         return jsonify(error=err.message, code=err.code), err.status
 
     load_plugins(app, svc)
+    from research import register as register_research
+    register_research(app, svc)
     return app
 
 
