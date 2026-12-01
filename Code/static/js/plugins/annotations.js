@@ -233,7 +233,11 @@
 
   function drawAllPages() {
     if (!state.doc) return;
-    document.querySelectorAll('#pages .page').forEach((el) => drawPage(+el.dataset.index + 1));
+    // Only pages that already own canvases (visited/loaded) — sizing a canvas per
+    // page up front allocates a full-page bitmap for every page in the document.
+    document.querySelectorAll('#pages .page').forEach((el) => {
+      if (el.querySelector('.ann-canvas')) drawPage(+el.dataset.index + 1);
+    });
     syncActionButtons();
   }
 
