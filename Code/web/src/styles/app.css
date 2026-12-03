@@ -98,9 +98,8 @@ a {
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-4);
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
-  backdrop-filter: blur(8px);
 }
 
 .brand {
@@ -553,7 +552,7 @@ table.matrix th {
 table.matrix th .th-type {
   display: block;
   font-weight: 400;
-  color: var(--faint);
+  color: var(--muted);
   letter-spacing: 0;
   text-transform: none;
 }
@@ -597,7 +596,6 @@ tbody tr:last-child td {
   border: 0;
   background: transparent;
   text-align: left;
-  overflow: hidden;
 }
 
 .resource-cell > span:last-child {
@@ -616,9 +614,8 @@ tbody tr:last-child td {
   font-weight: 600;
   color: var(--heading);
   line-height: 1.35;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .resource-meta {
@@ -626,9 +623,8 @@ tbody tr:last-child td {
   margin-top: 2px;
   font-size: var(--step-1);
   color: var(--faint);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .state-dot {

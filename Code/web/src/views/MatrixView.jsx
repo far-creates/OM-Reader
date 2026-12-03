@@ -214,7 +214,7 @@ export default function MatrixView({ hubId, hub, notify, onHubsChanged, onGoCanv
               <div className="stat-label">resources</div>
             </div>
             <div className="stat">
-              <div className="stat-value">{stats.filled ?? 0}<span style={{ color: "var(--faint)", fontSize: 15 }}> / {(stats.resources || 0) * (stats.columns || 0)}</span></div>
+              <div className="stat-value">{stats.filled ?? 0}<span style={{ color: "var(--muted)", fontSize: 15 }}> / {(stats.resources || 0) * (stats.columns || 0)}</span></div>
               <div className="stat-label">cells extracted</div>
             </div>
             <div className={`stat${stats.low_confidence ? " stat-alert" : ""}`}>
@@ -306,7 +306,9 @@ export default function MatrixView({ hubId, hub, notify, onHubsChanged, onGoCanv
                           type="button"
                           className="resource-cell"
                           onClick={() => setPanel({ type: "resource", resource })}
-                          title="Edit resource and source text"
+                          title={`${resource.title}${resource.authors ? " — " + resource.authors : ""}${
+                            resource.year ? " · " + resource.year : ""
+                          }${resource.venue ? " · " + resource.venue : ""}`}
                         >
                           <span className="state-dot" data-state={resource.state} />
                           <span style={{ minWidth: 0 }}>
