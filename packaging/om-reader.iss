@@ -130,7 +130,9 @@ begin
     'Your PDFs, notes and hub database stay in a Data folder inside this location. The app files (about 90 MB) are downloaded during setup.',
     False, 'OM PDF Reader');
   DirPage.Add('Install location');
-  DirPage.Values[0] := ExpandConstant('{localappdata}\Programs\OM PDF Reader');
+  // The folder comes from /DIR when setup runs silently, and the page only drives it interactively.
+  DirPage.Values[0] := ExpandConstant('{param:DIR|{localappdata}\Programs\OM PDF Reader}');
+  WizardForm.DirEdit.Text := DirPage.Values[0];
 
   WizardForm.NextButton.Caption := 'Install';
   WizardForm.BackButton.Visible := False;
@@ -166,11 +168,36 @@ var
 begin
   Zip := ExpandConstant('{tmp}\om-reader-payload.zip');
   Target := ExpandConstant('{app}');
-  WizardForm.StatusLabel.Caption := 'Unpacking {#AppName}...';
-  Command := '-xf "' + Zip + '" -C "' + Target + '"';
+  if not WizardSilent then
+    WizardForm.StatusLabel.Caption := 'Unpacking {#AppName}...';
+
+  // The folder can be empty this early (nothing else in [Files] writes to {app}), and tar does
+  // not create its -C directory, so make sure it exists before unpacking.
+  if not ForceDirectories(Target) then
+    Log('Cannot create the install folder: ' + Target);
+
   // tar.exe ships with Windows 10 1803+ and unpacks zip archives.
-  if (not Exec(ExpandConstant('{sys}\tar.exe'), Command, '', SW_HIDE, ewWaitUntilTerminated, ResultCode))
-     or (ResultCode <> 0) or (not FileExists(Target + '\{#AppExe}')) then
+  Command := '-xf "' + Zip + '" -C "' + Target + '"';
+  Log('Unpacking: ' + ExpandConstant('{sys}\tar.exe') + ' ' + Command);
+  if Exec(ExpandConstant('{sys}\tar.exe'), Command, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Log('tar.exe exit code: ' + IntToStr(ResultCode))
+  else
+    Log('tar.exe could not be started');
+
+  // Fallback for the rare machine where tar.exe is missing or refuses the archive.
+  if not FileExists(Target + '\{#AppExe}') then
+  begin
+    Log('tar left no app executable; retrying with PowerShell Expand-Archive');
+    Command := '-NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -LiteralPath ''' + Zip +
+               ''' -DestinationPath ''' + Target + ''' -Force"';
+    if Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Command, '',
+            SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+      Log('powershell exit code: ' + IntToStr(ResultCode))
+    else
+      Log('powershell could not be started');
+  end;
+
+  if not FileExists(Target + '\{#AppExe}') then
   begin
     MsgBox('The downloaded files could not be unpacked into:' + #13#10 + Target + #13#10#13#10 +
            'Close other copies of {#AppName}, then run setup again.', mbCriticalError, MB_OK);

@@ -79,10 +79,14 @@ jobs:
           $target = Join-Path $env:RUNNER_TEMP "OMReader"
           $payload = (Resolve-Path "dist\OM-PDF-Reader-$version.zip").Path
           $setup = Get-ChildItem "dist\installer\*-setup.exe" | Select-Object -First 1
-          Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=`"$target`"", "/payload=`"$payload`"" -Wait
+          $log = Join-Path $env:RUNNER_TEMP "setup.log"
+          $proc = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$log`"", "/DIR=`"$target`"", "/payload=`"$payload`"" -Wait -PassThru
 
           $exe = Join-Path $target "OM PDF Reader.exe"
-          if (-not (Test-Path $exe)) { throw "Installed executable missing at $exe" }
+          if (-not (Test-Path $exe)) {
+            if (Test-Path $log) { Get-Content $log | Select-Object -Last 40 }
+            throw "Installed executable missing at $exe (setup exit code $($proc.ExitCode))"
+          }
 
           # One app: the bundle must carry the built research hub, not only the PDF reader.
           $hubIndex = Join-Path $target "_internal\Code\static\hub\index.html"
