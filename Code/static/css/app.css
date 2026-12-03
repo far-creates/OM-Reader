@@ -1587,8 +1587,3 @@ button.pomo-ses-doc.is-link:hover { filter: brightness(.95); }
 .pomo-tray-chip:hover .pomo-tray-x { color: var(--danger); }
 .pomo-cat-add-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; }
 .pomo-cat-add-in { flex: 1 1 130px; min-width: 110px; min-height: 30px !important; font-size: 12.5px; }
-
-/* Workspace embed: the shell owns navigation, the reader keeps its tools. */
-body.embed .brand { display: none; }
-body.embed .app-switch { display: none; }
-body.embed .toolbar { box-shadow: none; }

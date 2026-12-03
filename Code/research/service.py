@@ -114,7 +114,7 @@ def get_hub(hub_id: str) -> dict | None:
         data = dict(hub)
         data["template"] = _template(conn, hub_id)
         data["resources"] = [dict(r) for r in conn.execute(
-            "SELECT id, title, authors, year, venue, doc_hash, doc_path, page_count, state, error, added_at,"
+            "SELECT id, title, authors, year, venue, doc_hash, page_count, state, error, added_at,"
             " LENGTH(source_text) AS text_length FROM resources WHERE hub_id = ? ORDER BY added_at",
             (hub_id,)).fetchall()]
         job = conn.execute("SELECT * FROM jobs WHERE hub_id = ? ORDER BY created_at DESC LIMIT 1", (hub_id,)).fetchone()
@@ -143,12 +143,11 @@ def add_resource(hub_id: str, payload: dict) -> dict:
             raise ValueError(f"A hub holds up to {MAX_RESOURCES} resources.")
         rid = _id()
         conn.execute(
-            """INSERT INTO resources (id, hub_id, title, authors, year, venue, doc_hash, doc_path, source_text,
+            """INSERT INTO resources (id, hub_id, title, authors, year, venue, doc_hash, source_text,
                                       page_count, state, added_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,'queued',?)""",
+               VALUES (?,?,?,?,?,?,?,?,?,'queued',?)""",
             (rid, hub_id, title, str(payload.get("authors") or "")[:200], year,
              str(payload.get("venue") or "")[:120], str(payload.get("doc_hash") or "")[:40],
-             str(payload.get("doc_path") or "")[:1000],
              text, len(re.findall(r"\[page \d+\]", text)), _now()),
         )
         touch_hub(conn, hub_id)
@@ -161,8 +160,7 @@ def update_resource(resource_id: str, payload: dict) -> dict:
         if row is None:
             raise LookupError("That resource no longer exists.")
         fields, values = [], []
-        for key, cast in (("title", str), ("authors", str), ("venue", str), ("source_text", str),
-                          ("doc_path", str)):
+        for key, cast in (("title", str), ("authors", str), ("venue", str), ("source_text", str)):
             if key in payload:
                 fields.append(f"{key} = ?")
                 values.append(cast(payload.get(key) or "")[:MAX_TEXT])
@@ -247,7 +245,7 @@ def matrix(hub_id: str, job_id: str | None = None) -> dict:
         tpl = _template(conn, hub_id)
         fields = tpl["fields"] if tpl else []
         resources = [dict(r) for r in conn.execute(
-            "SELECT id, title, authors, year, venue, doc_hash, doc_path, state, error FROM resources WHERE hub_id = ? ORDER BY added_at",
+            "SELECT id, title, authors, year, venue, state, error FROM resources WHERE hub_id = ? ORDER BY added_at",
             (hub_id,)).fetchall()]
         cells: dict[str, dict] = {}
         if job:
@@ -581,12 +579,10 @@ def save_canvas(hub_id: str, payload: dict) -> dict:
                 continue
             ids.add(nid)
             conn.execute(
-                """INSERT INTO nodes (id, hub_id, kind, ref_kind, ref_id, ref_path, ref_page, label, detail, tone, x, y, created_at)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                """INSERT INTO nodes (id, hub_id, kind, ref_kind, ref_id, label, detail, tone, x, y, created_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
                 (nid, hub_id, str(n.get("kind") or "note")[:20], str(n.get("ref_kind") or "")[:20],
-                 str(n.get("ref_id") or "")[:80], str(n.get("ref_path") or "")[:1000],
-                 int(n["ref_page"]) if str(n.get("ref_page") or "").isdigit() else None,
-                 str(n.get("label") or "")[:200],
+                 str(n.get("ref_id") or "")[:80], str(n.get("label") or "")[:200],
                  str(n.get("detail") or "")[:1200], str(n.get("tone") or "slate")[:20],
                  float(n.get("x") or 0), float(n.get("y") or 0), _now()),
             )
@@ -599,25 +595,6 @@ def save_canvas(hub_id: str, payload: dict) -> dict:
                              (str(e.get("id") or _id())[:40], hub_id, src, dst, str(e.get("label") or "")[:80]))
         touch_hub(conn, hub_id)
     return get_canvas(hub_id)
-
-
-# ------------------------------------------------------------------ memos
-def sync_memos(memos: list[dict]) -> None:
-    """Mirror notebook clips into SQLite so the organizer can filter them in SQL."""
-    with db.session() as conn:
-        conn.execute("DELETE FROM memos")
-        for memo in memos:
-            page = memo.get("page")
-            conn.execute(
-                """INSERT OR REPLACE INTO memos (id, notebook_id, notebook_name, title, body, emoji, file, doc_path, page, created)
-                   VALUES (?,?,?,?,?,?,?,?,?,?)""",
-                (str(memo.get("id") or "")[:64], str(memo.get("notebookId") or "")[:64],
-                 str(memo.get("notebookName") or "")[:200], str(memo.get("title") or "")[:300],
-                 str(memo.get("text") or "")[:20000], str(memo.get("emoji") or "")[:12],
-                 str(memo.get("file") or "")[:300], str(memo.get("doc_path") or "")[:1000],
-                 int(page) if isinstance(page, int) and not isinstance(page, bool) else None,
-                 float(memo.get("created") or 0)),
-            )
 
 
 # ------------------------------------------------------------------ export + SQL

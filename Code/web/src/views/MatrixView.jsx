@@ -33,7 +33,7 @@ function shortDate(iso) {
   return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
-export default function MatrixView({ hubId, hub, notify, onHubsChanged, onGoCanvas, onOpenReader }) {
+export default function MatrixView({ hubId, hub, notify, onHubsChanged, onGoCanvas }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -369,8 +369,6 @@ export default function MatrixView({ hubId, hub, notify, onHubsChanged, onGoCanv
                   label: `${selected.field.label}: ${valueText(selected.cell).slice(0, 60) || "empty"}`,
                   detail: selected.cell.quote || selected.resource.title,
                   tone: isLow(selected.cell) ? "amber" : "teal",
-                  ref_path: selected.resource.doc_path || "",
-                  ref_page: selected.cell.page || null,
                 })}
               >
                 Add to canvas
@@ -398,7 +396,6 @@ export default function MatrixView({ hubId, hub, notify, onHubsChanged, onGoCanv
             }}
             onOpenCanvas={onGoCanvas}
             onOpenResource={() => setPanel({ type: "resource", resource: selected.resource })}
-            onOpenReader={onOpenReader}
           />
         )}
       </Drawer>
@@ -579,7 +576,7 @@ function Cell({ cell, field, dimmed, onOpen }) {
   );
 }
 
-function CellPanel({ cell, field, resource, running, onSave, onOpenCanvas, onOpenResource, onOpenReader }) {
+function CellPanel({ cell, field, resource, running, onSave, onOpenCanvas, onOpenResource }) {
   const [value, setValue] = useState(valueText(cell));
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
@@ -634,15 +631,6 @@ function CellPanel({ cell, field, resource, running, onSave, onOpenCanvas, onOpe
             )}
             {cell.model ? <span>{cell.model}</span> : null}
           </div>
-          {resource.doc_path ? (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm prov-open"
-              onClick={() => onOpenReader(resource.doc_path, cell.page || 1)}
-            >
-              <Icon name="book" size={13} /> Open page {cell.page || 1} in reader
-            </button>
-          ) : null}
         </div>
       ) : (
         <p className="hint">

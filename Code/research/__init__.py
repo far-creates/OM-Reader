@@ -8,7 +8,7 @@ from __future__ import annotations
 from flask import Response, jsonify, request, send_from_directory
 from storage import CODE_DIR
 
-from . import service, stations
+from . import service
 
 BASE = CODE_DIR
 HUB_DIST = BASE / "static" / "hub"
@@ -140,47 +140,6 @@ def register(app, svc):
     @app.post("/api/research/sample")
     def sample_hub():
         return jsonify(service.ensure_sample())
-
-    # ------------------------------------------------------------ stations + PDFs
-    @app.get("/api/research/stations")
-    def stations_list():
-        return jsonify(stations=stations.list_stations())
-
-    @app.post("/api/research/stations")
-    def stations_add():
-        payload = request.get_json(silent=True) or {}
-        try:
-            return jsonify(station=stations.add_station(payload.get("name"), payload.get("path"))), 201
-        except ValueError as exc:
-            return _error(exc)
-
-    @app.delete("/api/research/stations/<station_id>")
-    def stations_delete(station_id):
-        try:
-            stations.delete_station(station_id)
-        except LookupError as exc:
-            return _error(exc)
-        return jsonify(ok=True)
-
-    @app.get("/api/research/stations/<station_id>/files")
-    def stations_files(station_id):
-        try:
-            return jsonify(stations.station_files(station_id))
-        except LookupError as exc:
-            return _error(exc)
-
-    @app.get("/api/research/pdfs")
-    def stations_pdfs():
-        return jsonify(pdfs=stations.all_pdfs())
-
-    @app.get("/api/research/memos")
-    def hub_memos():
-        from plugins.notebook import all_clips
-        memos = all_clips()
-        for memo in memos:
-            memo["doc_path"] = stations.resolve_pdf(memo.get("file") or "")
-        service.sync_memos(memos)
-        return jsonify(memos=memos)
 
     @app.get("/hub")
     @app.get("/hub/<path:rest>")

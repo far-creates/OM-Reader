@@ -66,7 +66,6 @@ def create_app(initial_file: str | None = None) -> Flask:
 
     # ------------------------------------------------------------ Main page
     @app.get("/")
-    @app.get("/reader")
     def index():
         return app.send_static_file("index.html")
 
@@ -177,21 +176,6 @@ def create_app(initial_file: str | None = None) -> Flask:
         doc_id = svc.open_bytes(file.read(), file.filename or "document.pdf",
                                 request.form.get("password", ""))
         return jsonify(svc.info(doc_id))
-
-    @app.post("/api/reader/open-path")
-    def open_reader_path():
-        """Open a PDF that already sits on this computer (a station file or a memo source)."""
-        payload = request.get_json(silent=True) or {}
-        raw = str(payload.get("path") or "").strip()
-        if not raw:
-            raise InvalidPDF("No PDF path was given.")
-        path = Path(raw).expanduser()
-        if path.suffix.lower() != ".pdf" or not path.is_file():
-            raise InvalidPDF("That PDF is not available on this computer.")
-        doc_id = svc.open_path(path, str(payload.get("password") or ""))
-        info = dict(svc.info(doc_id))
-        info["source_path"] = str(path)
-        return jsonify(info)
 
     # ------------------------------------------------------------ Folder library
     @app.post("/api/library/pick")
