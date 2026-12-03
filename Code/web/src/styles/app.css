@@ -596,7 +596,6 @@ tbody tr:last-child td {
   border: 0;
   background: transparent;
   text-align: left;
-  overflow: hidden;
 }
 
 .resource-cell > span:last-child {
@@ -615,6 +614,7 @@ tbody tr:last-child td {
   font-weight: 600;
   color: var(--heading);
   line-height: 1.35;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 
@@ -623,6 +623,7 @@ tbody tr:last-child td {
   margin-top: 2px;
   font-size: var(--step-1);
   color: var(--faint);
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 
