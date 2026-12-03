@@ -334,6 +334,22 @@ a {
   font-size: var(--step-1);
 }
 
+.app-link {
+  color: var(--text);
+}
+
+.app-link svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+@media (max-width: 720px) {
+  .app-link-text {
+    display: none;
+  }
+}
+
 .btn-block {
   width: 100%;
 }

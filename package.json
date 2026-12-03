@@ -1,7 +1,7 @@
 {
   "name": "om-reader-workspace",
   "private": true,
-  "version": "3.0.2",
+  "version": "3.0.3",
   "scripts": {
     "dev": "vite",
     "build": "npm --prefix Code/web run build",
@@ -11,5 +11,9 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "vite": "^5.4.11"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

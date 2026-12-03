@@ -102,11 +102,15 @@ export default function App() {
   return (
     <div className="shell">
       <header className="topbar">
+        <a className="btn btn-sm btn-ghost app-link" href="/" title="Open the PDF reader">
+          <Icon name="file" size={14} />
+          <span className="app-link-text">Reader</span>
+        </a>
+
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">OM</span>
           <span>
             <span className="brand-name">Research hub</span>
-            <span className="brand-sub"> · reading workspace</span>
           </span>
         </div>
 

@@ -158,6 +158,24 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); ou
   display: flex; flex: none; align-items: center; gap: 2px; padding: 3px;
   background: var(--chrome-2); border-radius: 10px;
 }
+.app-switch {
+  display: flex; flex: none; align-items: center; gap: 2px; padding: 3px;
+  background: var(--chrome-2); border-radius: 10px;
+}
+.app-switch-item {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px;
+  border-radius: 8px; color: var(--ink); font-size: .92rem; text-decoration: none; white-space: nowrap;
+}
+.app-switch-item svg {
+  width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.app-switch-item:hover { background: var(--chrome-3); color: var(--ink); }
+.app-switch-item.is-active { background: var(--chrome); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+@media (max-width: 1040px) {
+  .app-switch-item { padding: 0 8px; }
+  .app-switch-item span { display: none; }
+}
 .group .icon-btn { width: 30px; height: 30px; border-radius: 8px; }
 .group .icon-btn:hover { background: var(--chrome-3); }
 .group select { min-height: 30px; border-color: transparent; background-color: transparent; }

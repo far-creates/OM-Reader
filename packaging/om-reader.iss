@@ -1,16 +1,17 @@
-; Inno Setup script for OM PDF Reader.
-;   ISCC.exe packaging\om-reader.iss /DAppVersion=3.0.2
+; Inno Setup script for OM PDF Reader (PDF reader + research hub in one app).
+;   ISCC.exe packaging\om-reader.iss /DAppVersion=3.0.3
 ;
-; Small setup file: it installs a per-user copy (no admin prompt), lets the user choose the folder
-; in the wizard, then downloads the app payload from the matching GitHub release, unpacks it into
-; that folder and starts the reader. Nothing about the app itself is embedded here, so the file the
-; user downloads stays a couple of megabytes.
+; One window, one decision: the install folder, then Install. Every other wizard page is disabled,
+; so the wizard never asks for a group name, tasks, licence or a restart confirmation.
+;
+; The setup file stays small: after the folder is confirmed it downloads the app payload from the
+; matching GitHub release, unpacks it into that folder and starts the app.
 ;
 ;   /payload=<path to .zip>   install from a local payload instead of the release (used by CI)
 
 #define AppName "OM PDF Reader"
 #ifndef AppVersion
-  #define AppVersion "3.0.2"
+  #define AppVersion "3.0.3"
 #endif
 #define AppPublisher "OM Reader"
 #define AppExe "OM PDF Reader.exe"
@@ -24,9 +25,7 @@ AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppPublisher}
 DefaultDirName={localappdata}\Programs\OM PDF Reader
 DefaultGroupName={#AppName}
-DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir={#ProjectRoot}\dist\installer
@@ -40,28 +39,28 @@ WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
 MinVersion=10.0
-DisableWelcomePage=no
-; The app files arrive from the payload, so there is no install size to advertise up front.
+; One page only: our own folder page. No welcome, destination, ready, tasks or finished pages.
+DisableWelcomePage=yes
+DisableDirPage=yes
+DisableProgramGroupPage=yes
+DisableReadyPage=yes
+DisableFinishedPage=yes
+DisableReadyMemo=yes
 Uninstallable=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
-
-[Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
-Name: "startmenu"; Description: "Create a Start menu shortcut"; GroupDescription: "Shortcuts:"; Flags: checkedonce
 
 [Files]
 ; Offline WebView2 bootstrapper, fetched during the CI build; run only if the runtime is missing.
 Source: "{#ProjectRoot}\packaging\cache\MicrosoftEdgeWebView2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall skipifsourcedoesntexist
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: startmenu
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"
 
 [Run]
 Filename: "{tmp}\MicrosoftEdgeWebView2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installing the Microsoft Edge WebView2 runtime..."; Flags: waituntilterminated skipifdoesntexist; Check: NeedsWebView2
-Filename: "{app}\{#AppExe}"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; Only the payload files are removed; Data (PDF index, annotations, hub database) is created by
@@ -72,6 +71,9 @@ Type: filesandordirs; Name: "{app}\_internal"
 [Code]
 const
   WebView2Client = 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+
+var
+  DirPage: TInputDirWizardPage;
 
 function WebView2Version(Root: Integer): String;
 begin
@@ -102,7 +104,7 @@ begin
   Local := ExpandConstant('{param:payload|}');
   if Local <> '' then
   begin
-    Result := FileCopy(Local, Dest, False);
+    Result := CopyFile(Local, Dest, False);
     Exit;
   end;
   Result := False;
@@ -113,9 +115,47 @@ begin
     if CompareText(Downloaded, Dest) = 0 then
       Result := FileExists(Dest)
     else
-      Result := FileCopy(Downloaded, Dest, False);
+      Result := CopyFile(Downloaded, Dest, False);
   except
     Result := False;
+  end;
+end;
+
+procedure InitializeWizard;
+begin
+  // The only page: where it goes. Every other wizard page is disabled in [Setup].
+  DirPage := CreateInputDirPage(wpWelcome,
+    'Install {#AppName} {#AppVersion}',
+    'The PDF reader and the research hub install together as one app. Choose the folder, then press Install.',
+    'Your PDFs, notes and hub database stay in a Data folder inside this location. The app files (about 90 MB) are downloaded during setup.',
+    False, 'OM PDF Reader');
+  DirPage.Add('Install location');
+  DirPage.Values[0] := ExpandConstant('{localappdata}\Programs\OM PDF Reader');
+
+  WizardForm.NextButton.Caption := 'Install';
+  WizardForm.BackButton.Visible := False;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  // Inno restores its own button captions on every page change, so set ours here as well.
+  if CurPageID = DirPage.ID then
+    WizardForm.NextButton.Caption := 'Install';
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if CurPageID = DirPage.ID then
+  begin
+    if Trim(DirPage.Values[0]) = '' then
+    begin
+      MsgBox('Choose an install folder first.', mbError, MB_OK);
+      Result := False;
+      Exit;
+    end;
+    // {app} comes from the wizard's destination edit, which this page does not show.
+    WizardForm.DirEdit.Text := Trim(DirPage.Values[0]);
   end;
 end;
 
@@ -139,6 +179,8 @@ begin
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
 begin
   if CurStep = ssPostInstall then
   begin
@@ -152,4 +194,8 @@ begin
     end;
     UnpackPayload();
   end;
+
+  // The finished page is disabled, so start the app from here.
+  if (CurStep = ssDone) and (not WizardSilent) then
+    Exec(ExpandConstant('{app}\{#AppExe}'), '', ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, ResultCode);
 end;
