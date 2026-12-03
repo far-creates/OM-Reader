@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(SPECPATH).resolve().parent
 CODE = ROOT / "Code"
-PLUGINS = ["annotations", "crops", "gemini", "notebook", "pomodoro", "stats"]
+PLUGINS = ["annotations", "crops", "gemini", "notebook", "pomodoro"]
 
 datas = [
     (str(CODE / "static"), "Code/static"),

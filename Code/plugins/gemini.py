@@ -318,7 +318,7 @@ def register(app, svc):
     @app.post("/api/gemini/chat")
     def gemini_chat():
         body = request.get_json(silent=True) or {}
-        key, _, account_name = _active_account(requested=body.get("account"))
+        key, _, _ = _active_account(requested=body.get("account"))
         if not key:
             return jsonify(error="Add a Gemini API key in Settings first.", code="no_key"), 400
 
