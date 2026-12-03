@@ -68,6 +68,12 @@ export function Icon({ name, size = 16, stroke = 1.7, ...rest }) {
       </>
     ),
     link: <path d="M9.5 14.5 14.5 9.5M8 11l-1.6 1.6a3.6 3.6 0 0 0 5 5L13 16M16 13l1.6-1.6a3.6 3.6 0 0 0-5-5L11 8" />,
+    file: (
+      <>
+        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+        <path d="M14 3v5h5" />
+      </>
+    ),
   };
   return (
     <svg

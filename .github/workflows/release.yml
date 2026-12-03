@@ -79,10 +79,20 @@ jobs:
           $target = Join-Path $env:RUNNER_TEMP "OMReader"
           $payload = (Resolve-Path "dist\OM-PDF-Reader-$version.zip").Path
           $setup = Get-ChildItem "dist\installer\*-setup.exe" | Select-Object -First 1
-          Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=`"$target`"", "/payload=`"$payload`"" -Wait
+          $log = Join-Path $env:RUNNER_TEMP "setup.log"
+          $proc = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$log`"", "/DIR=`"$target`"", "/payload=`"$payload`"" -Wait -PassThru
 
           $exe = Join-Path $target "OM PDF Reader.exe"
-          if (-not (Test-Path $exe)) { throw "Installed executable missing at $exe" }
+          if (-not (Test-Path $exe)) {
+            if (Test-Path $log) { Get-Content $log | Select-Object -Last 40 }
+            throw "Installed executable missing at $exe (setup exit code $($proc.ExitCode))"
+          }
+
+          # One app: the bundle must carry the built research hub, not only the PDF reader.
+          $hubIndex = Join-Path $target "_internal\Code\static\hub\index.html"
+          if (-not (Test-Path $hubIndex)) { throw "Installed bundle has no research hub: $hubIndex is missing" }
+          $hubHtml = Get-Content $hubIndex -Raw
+          if ($hubHtml -notmatch 'assets/index-[^"]+\.js') { throw "Installed hub index does not reference a built bundle" }
 
           $proc = Start-Process -FilePath $exe -PassThru
           $readerOk = $false
@@ -94,16 +104,25 @@ jobs:
             Start-Sleep -Seconds 2
           }
           if (-not $readerOk) { throw "Installed app did not answer on http://127.0.0.1:8765/" }
+          if ($r.Content -notmatch 'class="app-switch"') { throw "The reader has no workspace switch, so it does not link to the research hub" }
+          if ($r.Content -notmatch 'href="/hub"') { throw "The reader has no link to /hub" }
 
           $hub = Invoke-WebRequest "http://127.0.0.1:8765/hub" -UseBasicParsing -TimeoutSec 10
-          if ($hub.StatusCode -ne 200 -or $hub.Content -notmatch "Research hub") { throw "Research hub did not load from the installed app" }
+          if ($hub.StatusCode -ne 200) { throw "Research hub returned $($hub.StatusCode)" }
+          $match = [regex]::Match($hub.Content, 'assets/index-[^"]+\.js')
+          if (-not $match.Success) { throw "Research hub served no built bundle (got the not-built fallback page)" }
+          $asset = Invoke-WebRequest "http://127.0.0.1:8765/hub/$($match.Value)" -UseBasicParsing -TimeoutSec 10
+          if ($asset.StatusCode -ne 200 -or $asset.RawContentLength -lt 50000) { throw "Research hub bundle $($match.Value) did not load" }
 
-          $marker = Invoke-WebRequest "http://127.0.0.1:8765/api/research/hubs" -UseBasicParsing -TimeoutSec 10
-          if ($marker.StatusCode -ne 200) { throw "Research API failed with $($marker.StatusCode)" }
+          $hubs = Invoke-WebRequest "http://127.0.0.1:8765/api/research/hubs" -UseBasicParsing -TimeoutSec 10
+          if ($hubs.StatusCode -ne 200) { throw "Research API failed with $($hubs.StatusCode)" }
+          $parsed = $hubs.Content | ConvertFrom-Json
+          if (-not ($parsed.PSObject.Properties.Name -contains 'hubs')) { throw "Research API returned no hubs list" }
+          Write-Host "Research API returned $(@($parsed.hubs).Count) hub(s)."
 
           Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
           Get-Process | Where-Object { $_.ProcessName -like "OM PDF Reader*" } | Stop-Process -Force -ErrorAction SilentlyContinue
-          Write-Host "Installed app served the reader, the hub and the research API."
+          Write-Host "Installed app served the reader, linked to the hub, served the hub bundle and the research API."
 
       - uses: actions/upload-artifact@v4
         with:
