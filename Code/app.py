@@ -329,10 +329,6 @@ def create_app(initial_file: str | None = None) -> Flask:
     def page_lines(doc_id, n):
         return jsonify(lines=svc.page_lines(doc_id, n))
 
-    @app.get("/api/doc/<doc_id>/page/<int:n>/search")
-    def page_search(doc_id, n):
-        return jsonify(rects=svc.page_hits(doc_id, n, request.args.get("q", "")))
-
     @app.get("/api/doc/<doc_id>/search")
     def doc_search(doc_id):
         return jsonify(results=svc.search(doc_id, request.args.get("q", "")))
