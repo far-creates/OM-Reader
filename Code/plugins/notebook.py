@@ -115,6 +115,20 @@ def _summary(nb: dict) -> dict:
     return {"id": nb["id"], "name": nb["name"], "count": len(nb["clips"]), "updated": nb["updated"]}
 
 
+def all_clips() -> list[dict]:
+    """Every clip in every notebook, for the workspace-wide memo canvas."""
+    out = []
+    if not _data_dir().exists():
+        return out
+    for path in sorted(_data_dir().glob("*.json")):
+        nb = _read(path.stem)
+        if not nb:
+            continue
+        for clip in nb["clips"]:
+            out.append({**clip, "notebookId": nb["id"], "notebookName": nb["name"]})
+    return out
+
+
 def to_markdown(nb: dict) -> str:
     """Converts a notebook to Markdown: each clip becomes a blockquote plus a reference line."""
     out = [f"# {nb['name']}", ""]

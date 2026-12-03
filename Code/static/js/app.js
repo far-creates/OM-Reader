@@ -992,6 +992,61 @@
     applyTheme(THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
   });
 
+  // ---- Workspace embed bridge (?embed=1)
+  // The React shell mounts this reader in an iframe: it hides its own chrome
+  // (the shell owns navigation) and talks to the host over postMessage.
+  const EMBED = new URLSearchParams(location.search).get('embed') === '1';
+
+  function postToHost(message) {
+    if (!EMBED || window.parent === window) return;
+    try { window.parent.postMessage({ source: 'om-reader', ...message }, location.origin); } catch { /* host gone */ }
+  }
+
+  function docState() {
+    return {
+      type: 'doc',
+      name: state.doc?.filename || '',
+      title: state.doc?.title || '',
+      page: state.page,
+      pages: state.doc?.page_count || 0,
+      path: state.doc?.source_path || state.doc?.library_path || '',
+    };
+  }
+
+  async function openFromHost(path, page = 1) {
+    try {
+      const info = await api('/api/reader/open-path', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path }),
+      });
+      loadDoc(info);
+      const wanted = clamp(Math.round(+page) || 1, 1, info.page_count || 1);
+      if (wanted > 1) goTo(wanted);
+      postToHost(docState());
+      els.viewer.focus({ preventScroll: true });
+    } catch (err) {
+      toast(err.message);
+      postToHost({ type: 'error', message: err.message });
+    }
+  }
+
+  if (EMBED) {
+    document.body.classList.add('embed');
+    document.documentElement.dataset.embed = '1';
+    Reader.on('doc:open', () => postToHost(docState()));
+    Reader.on('doc:close', () => postToHost({ type: 'doc', name: '', page: 1, pages: 0 }));
+    Reader.on('page:change', () => postToHost(docState()));
+
+    window.addEventListener('message', (event) => {
+      if (event.origin !== location.origin && event.origin !== 'null') return;
+      const data = event.data;
+      if (!data || data.source !== 'om-workspace') return;
+      if (data.type === 'om:open' && data.path) openFromHost(String(data.path), data.page);
+      else if (data.type === 'om:theme' && THEMES.includes(data.theme)) applyTheme(data.theme);
+    });
+  }
+
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && state.doc) {
       e.preventDefault();
@@ -1146,5 +1201,10 @@
       const { doc } = await api('/api/initial');
       if (doc) loadDoc(doc);
     } catch (e) { console.error(e); }
+
+    if (EMBED) {
+      postToHost({ type: 'ready' });
+      if (state.doc) postToHost(docState());
+    }
   })();
 })();

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { Icon } from "../components/Icon.jsx";
+import { Modal } from "../components/Drawer.jsx";
 
 const NODE_W = 220;
 const NODE_H = 64;
@@ -11,7 +12,7 @@ const TONES = [
   { id: "rose", label: "Contradicts" },
 ];
 
-export default function CanvasView({ hubId, notify }) {
+export default function CanvasView({ hubId, notify, onOpenReader }) {
   const [nodes, setNodes] = useState([]);
   const [edges, setEdges] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -23,6 +24,10 @@ export default function CanvasView({ hubId, notify }) {
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [note, setNote] = useState("");
   const [saved, setSaved] = useState("idle");
+  const [memoOpen, setMemoOpen] = useState(false);
+  const [memos, setMemos] = useState([]);
+  const [memoState, setMemoState] = useState("idle");
+  const [memoError, setMemoError] = useState("");
 
   const canvasRef = useRef(null);
   const dragRef = useRef(null);
@@ -143,6 +148,42 @@ export default function CanvasView({ hubId, notify }) {
     setSelected(node.id);
   };
 
+  const openMemos = () => {
+    setMemoOpen(true);
+    if (memoState === "loaded" || memoState === "loading") return;
+    setMemoState("loading");
+    setMemoError("");
+    api.memos()
+      .then(({ memos: list }) => {
+        setMemos(list || []);
+        setMemoState("loaded");
+      })
+      .catch((err) => {
+        setMemoError(err.message);
+        setMemoState("error");
+      });
+  };
+
+  const addMemoNode = (memo) => {
+    if (!memo) return;
+    const node = {
+      id: `n-${Date.now().toString(36)}`,
+      kind: "memo",
+      label: (memo.title || memo.text || "Memo").slice(0, 120),
+      detail: (memo.text || "").slice(0, 1200),
+      tone: "amber",
+      ref_kind: "memo",
+      ref_id: memo.id || "",
+      ref_path: memo.doc_path || "",
+      ref_page: memo.page || null,
+      x: 40 + (nodes.length % 4) * 60,
+      y: 40 + (nodes.length % 5) * 80,
+    };
+    update([...nodes, node]);
+    setSelected(node.id);
+    setMemoOpen(false);
+  };
+
   const nodeClick = (node) => {
     if (connect === null) return;
     if (!linkFrom) {
@@ -235,6 +276,9 @@ export default function CanvasView({ hubId, notify }) {
             </button>
           </form>
 
+          <button type="button" className="btn btn-sm" onClick={openMemos}>
+            <Icon name="pin" size={13} /> Add memo
+          </button>
           <button
             type="button"
             className="btn btn-sm"
@@ -320,6 +364,20 @@ export default function CanvasView({ hubId, notify }) {
                 <span className="node-kind">{node.kind === "cell" ? "matrix cell" : node.kind}</span>
                 <div className="node-label">{node.label || "Untitled"}</div>
                 {node.detail ? <div className="node-detail">{node.detail.slice(0, 110)}</div> : null}
+                {node.ref_path ? (
+                  <button
+                    type="button"
+                    className="node-open"
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onOpenReader?.(node.ref_path, node.ref_page || 1);
+                    }}
+                    title="Open the source PDF at this page"
+                  >
+                    <Icon name="book" size={12} /> Page {node.ref_page || 1}
+                  </button>
+                ) : null}
               </div>
             ))}
           </div>
@@ -371,6 +429,16 @@ export default function CanvasView({ hubId, notify }) {
               onChange={(event) => editSelected({ detail: event.target.value.slice(0, 1200) })}
             />
           </div>
+          {selectedNode.ref_path ? (
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ justifySelf: "start" }}
+              onClick={() => onOpenReader(selectedNode.ref_path, selectedNode.ref_page || 1)}
+            >
+              <Icon name="book" size={13} /> Open source · page {selectedNode.ref_page || 1}
+            </button>
+          ) : null}
           <p className="hint">
             {connect !== null
               ? linkFrom
@@ -380,6 +448,32 @@ export default function CanvasView({ hubId, notify }) {
           </p>
         </div>
       )}
+
+      <Modal open={memoOpen} onClose={() => setMemoOpen(false)} title="Add a memo from your PDFs" eyebrow="Memo to canvas">
+        {memoState === "loading" ? <p className="hint">Loading memos…</p> : null}
+        {memoError ? (
+          <p className="hint" style={{ color: "var(--danger)" }}>
+            <Icon name="alert" /> {memoError}
+          </p>
+        ) : null}
+        {memoState === "loaded" && !memos.length ? (
+          <p className="hint">No memos yet. Highlight text in a PDF, save it as a memo, then add it here.</p>
+        ) : null}
+        <ul className="memo-list">
+          {memos.map((memo) => (
+            <li key={memo.id}>
+              <button type="button" className="memo-row" onClick={() => addMemoNode(memo)}>
+                <span className="memo-row-title">{memo.title || memo.text?.slice(0, 80) || "Memo"}</span>
+                <span className="memo-row-meta">
+                  {memo.notebookName || "Notebook"}
+                  {memo.page ? ` · page ${memo.page}` : ""}
+                  {memo.doc_path ? "" : " · no linked file"}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Modal>
     </>
   );
 }

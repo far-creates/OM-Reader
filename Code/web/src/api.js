@@ -31,6 +31,15 @@ export const api = {
   saveCanvas: (id, payload) => send("PUT", `/api/research/hubs/${id}/canvas`, payload),
   query: (sql) => send("POST", "/api/research/query", { sql }),
   schema: () => fetch("/api/research/schema").then(handle),
+  stations: () => fetch("/api/research/stations").then(handle),
+  addStation: (name, path) => send("POST", "/api/research/stations", { name, path }),
+  deleteStation: (id) => send("DELETE", `/api/research/stations/${id}`),
+  stationFiles: (id) => fetch(`/api/research/stations/${id}/files`).then(handle),
+  pdfs: () => fetch("/api/research/pdfs").then(handle),
+  memos: () => fetch("/api/research/memos").then(handle),
+  pomodoroState: () => fetch("/api/pomodoro/state").then(handle),
+  logPomodoro: (session) => send("POST", "/api/pomodoro/sessions", session),
+  openReaderPath: (path) => send("POST", "/api/reader/open-path", { path }),
 };
 
 export async function addToCanvas(hubId, node) {

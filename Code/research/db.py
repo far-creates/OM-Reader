@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS resources (
     year        INTEGER,
     venue       TEXT NOT NULL DEFAULT '',
     doc_hash    TEXT NOT NULL DEFAULT '',
+    doc_path    TEXT NOT NULL DEFAULT '',
     source_text TEXT NOT NULL DEFAULT '',
     page_count  INTEGER NOT NULL DEFAULT 0,
     state       TEXT NOT NULL DEFAULT 'queued',
@@ -118,6 +119,8 @@ CREATE TABLE IF NOT EXISTS nodes (
     kind        TEXT NOT NULL DEFAULT 'note',
     ref_kind    TEXT NOT NULL DEFAULT '',
     ref_id      TEXT NOT NULL DEFAULT '',
+    ref_path    TEXT NOT NULL DEFAULT '',
+    ref_page    INTEGER,
     label       TEXT NOT NULL DEFAULT '',
     detail      TEXT NOT NULL DEFAULT '',
     tone        TEXT NOT NULL DEFAULT 'slate',
@@ -135,6 +138,19 @@ CREATE TABLE IF NOT EXISTS edges (
     label       TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS edges_hub ON edges(hub_id);
+
+CREATE TABLE IF NOT EXISTS memos (
+    id            TEXT PRIMARY KEY,
+    notebook_id   TEXT NOT NULL DEFAULT '',
+    notebook_name TEXT NOT NULL DEFAULT '',
+    title         TEXT NOT NULL DEFAULT '',
+    body          TEXT NOT NULL DEFAULT '',
+    emoji         TEXT NOT NULL DEFAULT '',
+    file          TEXT NOT NULL DEFAULT '',
+    doc_path      TEXT NOT NULL DEFAULT '',
+    page          INTEGER,
+    created       REAL NOT NULL DEFAULT 0
+);
 """
 
 _init_lock = threading.Lock()
@@ -147,6 +163,14 @@ def db_path() -> Path:
 
 def _apply(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(resources)").fetchall()}
+    if "doc_path" not in columns:
+        conn.execute("ALTER TABLE resources ADD COLUMN doc_path TEXT NOT NULL DEFAULT ''")
+    node_columns = {row[1] for row in conn.execute("PRAGMA table_info(nodes)").fetchall()}
+    if "ref_path" not in node_columns:
+        conn.execute("ALTER TABLE nodes ADD COLUMN ref_path TEXT NOT NULL DEFAULT ''")
+    if "ref_page" not in node_columns:
+        conn.execute("ALTER TABLE nodes ADD COLUMN ref_page INTEGER")
 
 
 @contextmanager
