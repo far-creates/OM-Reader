@@ -90,28 +90,14 @@ begin
   Result := 'https://github.com/far-creates/OM-Reader/releases/download/v{#AppVersion}/OM-PDF-Reader-{#AppVersion}.zip';
 end;
 
-procedure DownloadPayload(const Url, Dest: String);
-var
-  Http: Variant;
-  Stream: Variant;
+function OnPayloadProgress(const Url, FileName: String; const Progress, ProgressMax: Int64): Boolean;
 begin
-  Http := CreateOleObject('WinHttp.WinHttpRequest.5.1');
-  Http.Open('GET', Url, False);
-  Http.Send;
-  if Http.Status <> 200 then
-    RaiseException(Format('HTTP %d', [Http.Status]));
-  Stream := CreateOleObject('ADODB.Stream');
-  Stream.Type := 1;
-  Stream.Open;
-  Stream.Write(Http.ResponseBody);
-  Stream.SaveToFile(Dest, 2);
-  Stream.Close;
+  Result := True;
 end;
 
 function FetchPayload(Dest: String): Boolean;
 var
-  Local: String;
-  Attempt: Integer;
+  Local, Downloaded: String;
 begin
   Local := ExpandConstant('{param:payload|}');
   if Local <> '' then
@@ -120,15 +106,16 @@ begin
     Exit;
   end;
   Result := False;
-  for Attempt := 1 to 3 do
-  begin
-    try
-      DownloadPayload(PayloadUrl, Dest);
-      Result := True;
-      Exit;
-    except
-      Result := False;
-    end;
+  try
+    // Built-in downloader (Inno 6.1+): HTTPS, redirects and proxy handled for us.
+    DownloadTemporaryFile(PayloadUrl, 'om-reader-payload.zip', '', @OnPayloadProgress);
+    Downloaded := ExpandConstant('{tmp}\om-reader-payload.zip');
+    if CompareText(Downloaded, Dest) = 0 then
+      Result := FileExists(Dest)
+    else
+      Result := FileCopy(Downloaded, Dest, False);
+  except
+    Result := False;
   end;
 end;
 
