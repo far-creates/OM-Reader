@@ -14,7 +14,6 @@ import re
 import threading
 import urllib.error
 import urllib.request
-from pathlib import Path
 
 from flask import Response, jsonify, request
 
@@ -381,7 +380,6 @@ def register(app, svc):
     # Full-document chat: text is extracted page-by-page and the conversation is
     # persisted in a small SQLite database keyed by the PDF content hash.
     import sqlite3
-    from pathlib import Path
     def _library_dir():
         return get_data_dir() / "library"
 
